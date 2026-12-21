@@ -1,7 +1,7 @@
 import ITPD.Latent
 
 /-!
-# DependentNoise.lean : exactness with dependent noise terms within a time step
+# DependentNoise.lean : exactness with dependent noise terms at each time step
 
 The noise terms of one time step may be dependent; noise is independent across time steps. In the
 graph, the dependence within one time step is a set of latent variables of that step: latent
@@ -312,7 +312,7 @@ theorem seriesParentsObserved_of_lag (L : Nat) (hlag : ∀ u v, G.E u v → v.ti
   simp [emb] at this
   omega
 
-/-- **Exactness with dependent noise terms within a time step**
+/-- **Exactness with dependent noise terms at each time step**
 (`itpdS ci true givenS candOrd ord2 N T serOrd`: `onlyX = true`, Line 11 of Algorithm 1, both
 values of `givenS`, every order). Under `DependentNoiseOracle G ci` (separation in the full graph,
 latent variables included), for `Y = V^n_{t+1}` with `1 ≤ t < T`, `1 ≤ n ≤ N` and

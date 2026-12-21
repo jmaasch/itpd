@@ -24,7 +24,7 @@ arguments are `ci`, `N` and `T` only. The first five:
 * `itpd_exact_nonvacuous`: the hypotheses of `itpd_exact_latent_lag1` can be met, with latent
   parents of every variable of the first observed step.
 
-Four more main theorems allow dependent noise terms within a time step (`DependentNoise.lean`):
+Four more main theorems allow dependent noise terms at each time step (`DependentNoise.lean`):
 the graph may also have latent variables at every time step that have no parent in the series and
 whose children are all in their own time step.
 
@@ -160,9 +160,9 @@ theorem itpd_exact_nonvacuous (N T H : Nat) :
   · intro t n ht htT hn1 hnN
     exact itpd_exact_latent_lag1 (fullLatent N T H) ci h hlag t n ht htT hn1 hnN
 
-/-! ## Exactness of Algorithm 1 with dependent noise terms within a time step -/
+/-! ## Exactness of Algorithm 1 with dependent noise terms at each time step -/
 
-/-- **Exactness of Algorithm 1 with dependent noise terms within a time step.** Let `G` be a graph
+/-- **Exactness of Algorithm 1 with dependent noise terms at each time step.** Let `G` be a graph
 with the latent time steps `0, …, H` before the `T` observed ones and with latent variables at
 every time step (the vertices outside the `N` series) such that (N1) every edge that starts in a
 series points strictly forward in time and ends in a series, so such a latent variable has no
@@ -178,7 +178,7 @@ theorem itpd_exact_dependent_noise {N T H : Nat} (G : DependentNoiseDAG N T H) (
   itpdS_correct_dependent_noise G ci h true descTime ascNode isOrder_descTime isOrder_ascNode
     (natSeries N) (isSeriesOrder_natSeries N) t n ht htT hn1 hnN hobs
 
-/-- **Links of lag at most `L`, dependent noise terms within a time step**: Algorithm 1 is exact
+/-- **Links of lag at most `L`, dependent noise terms at each time step**: Algorithm 1 is exact
 at every target after step `L`. -/
 theorem itpd_exact_dependent_noise_lag {N T H : Nat} (G : DependentNoiseDAG N T H) (ci : CI)
     (h : DependentNoiseOracle G ci) (L : Nat) (hlag : ∀ u v, G.E u v → v.time ≤ u.time + L)
@@ -187,7 +187,7 @@ theorem itpd_exact_dependent_noise_lag {N T H : Nat} (G : DependentNoiseDAG N T 
   itpdS_correct_dependent_noise_lag G ci h true L hlag descTime ascNode isOrder_descTime
     isOrder_ascNode (natSeries N) (isSeriesOrder_natSeries N) t n htL ht htT hn1 hnN
 
-/-- **Lag-1 links, dependent noise terms within a time step**: Algorithm 1 is exact at every
+/-- **Lag-1 links, dependent noise terms at each time step**: Algorithm 1 is exact at every
 target `V^n_{t+1}`, `1 ≤ t < T`, `1 ≤ n ≤ N`. -/
 theorem itpd_exact_dependent_noise_lag1 {N T H : Nat} (G : DependentNoiseDAG N T H) (ci : CI)
     (h : DependentNoiseOracle G ci) (hlag : ∀ u v, G.E u v → v.time ≤ u.time + 1)

@@ -8,7 +8,7 @@ This folder holds a machine-checked proof for Algorithm 1 (ITPD). It proves that
 - The CI answers are separation in the full graph, latent time steps included.
 - With links of lag at most `L`, the result holds for every target after time step `L`. With lag-1 links, it holds for every target.
 - No initial condition is assumed. Variables of the first observed time step may have latent parents.
-- Dependent noise terms within a time step: the graph may also have contemporaneous latent variables (latent variables within a time step) at every time step. Such a latent variable has no observed parent (N1), and all its children are in its own time step (N2). The CI answers are separation in the full graph with these latent variables. Algorithm 1 returns the observed parents of every target in the scope above.
+- Dependent noise terms at each time step: the graph may also have contemporaneous latent variables (latent variables within a time step) at every time step. Such a latent variable has no observed parent (N1), and all its children are in its own time step (N2). The CI answers are separation in the full graph with these latent variables. Algorithm 1 returns the observed parents of every target in the scope above.
 
 ## Main theorems
 
@@ -37,7 +37,7 @@ All names are in the namespace `ITPD`, and in `ITPD/Paper.lean` unless a file is
 - `adj`: a parent of `Y` is reported dependent on `Y` given every subset of `V_{1:t}` that does not contain it. `markov`: if `pa(Y) ⊆ C ⊆ V_{1:t}`, every `Z` in `V_{1:t}` that is not a parent of `Y` and not in `C` is reported independent of `Y` given `C`.
 - `latent_targetHyp` (`ITPD/Latent.lean`): `TargetHyp` follows from `LatentOracle` for every target with `ParentsObserved`.
 
-## Dependent noise terms within a time step
+## Dependent noise terms at each time step
 
 All names are in `ITPD/DependentNoise.lean`.
 
@@ -58,7 +58,7 @@ All names are in `ITPD/DependentNoise.lean`.
 - Significance levels and the test statistic. A CI test is its Boolean answer.
 - The link from data to CI answers: the Markov property and faithfulness for a probability distribution.
 - The equivalence of `MSep.msep` (separation in the moral graph of the ancestral set) with path-based d-separation (Lauritzen, Dawid, Larsen and Leimer, 1990).
-- The link from dependent noise terms to the graph. The theorems are about graphs with contemporaneous latent variables; that dependent noise terms within a time step act as such latent variables is a modeling step.
+- The link from dependent noise terms to the graph. The theorems are about graphs with contemporaneous latent variables; that dependent noise terms at each time step act as such latent variables is a modeling step.
 - The Python implementation. The proof is about the Lean functions of `ITPD/Algorithm.lean`.
 - Line 7 reads `an_hat(S)` from the learned adjacency list `A`. The theorems hold for every learned `A` whose entries are earlier observed variables (`LearnedPast`), so they do not depend on how the learned ancestors at Line 7 are obtained.
 
@@ -130,7 +130,7 @@ lake build
 - `ITPD/Basic.lean`: list facts, the orders of Lines 6 and 13 (`descTime_sorted`, `ascNode_sorted`), the loops of Lines 2-3.
 - `ITPD/Exact.lean`: `TargetHyp`. Exactness for abstract CI answers.
 - `ITPD/Latent.lean`: graphs with latent time steps (`LatentDAG`). Exactness for separation answers.
-- `ITPD/DependentNoise.lean`: graphs with contemporaneous latent variables (`DependentNoiseDAG`). Exactness for separation answers with dependent noise terms within a time step.
+- `ITPD/DependentNoise.lean`: graphs with contemporaneous latent variables (`DependentNoiseDAG`). Exactness for separation answers with dependent noise terms at each time step.
 - `ITPD/Paper.lean`: `itpdPaper` and the main theorems. Start here.
 - `ITPD.lean`: the root file. It imports the 8 modules.
 - `lakefile.lean`, `lean-toolchain`, `lake-manifest.json`: build configuration.
