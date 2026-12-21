@@ -1,4 +1,4 @@
-import ITPD.Latent
+import ITPD.DependentNoise
 
 /-!
 # Paper.lean : Algorithm 1 of the paper (`itpdPaper`) and its exactness theorems
@@ -11,8 +11,8 @@ Algorithm 1 states no order inside a time step, and `itpdS_correct` (`Exact.lean
 `itpdS_correct_latent` (`Latent.lean`) hold for every order.
 
 The seven lemmas `itpdPaper_loops` to `itpdPaper_lines_14_15` hold by `rfl` and show which CI tests
-one step of Algorithm 1 asks. The five main theorems below are stated for `itpdPaper ci N T`, whose
-arguments are `ci`, `N` and `T` only:
+one step of Algorithm 1 asks. The main theorems below are stated for `itpdPaper ci N T`, whose
+arguments are `ci`, `N` and `T` only. The first five:
 
 * `itpd_exact`: for CI answers with the two properties of `TargetHyp` for the target `Y`,
   `A[Y] = pa(Y)`.
@@ -23,6 +23,18 @@ arguments are `ci`, `N` and `T` only:
   after step `L`; with lag-1 links, every target.
 * `itpd_exact_nonvacuous`: the hypotheses of `itpd_exact_latent_lag1` can be met, with latent
   parents of every variable of the first observed step.
+
+Four more main theorems allow dependent noise terms at each time step (`DependentNoise.lean`):
+the graph may also have latent variables at every time step that have no parent in the series and
+whose children are all in their own time step.
+
+* `itpd_exact_dependent_noise`: `A[Y]` is the set of observed parents of `Y`, for every target `Y`
+  whose parents in the series are all observed.
+* `itpd_exact_dependent_noise_lag`, `itpd_exact_dependent_noise_lag1`: with links of lag at most
+  `L`, every target after step `L`; with lag-1 links, every target.
+* `itpd_exact_dependent_noise_nonvacuous`: the hypotheses of `itpd_exact_dependent_noise_lag1` can
+  be met, with a latent variable at every observed time step that is a parent of every series at
+  that step.
 -/
 
 set_option autoImplicit false
@@ -147,5 +159,72 @@ theorem itpd_exact_nonvacuous (N T H : Nat) :
       omega
   · intro t n ht htT hn1 hnN
     exact itpd_exact_latent_lag1 (fullLatent N T H) ci h hlag t n ht htT hn1 hnN
+
+/-! ## Exactness of Algorithm 1 with dependent noise terms at each time step -/
+
+/-- **Exactness of Algorithm 1 with dependent noise terms at each time step.** Let `G` be a graph
+with the latent time steps `0, …, H` before the `T` observed ones and with latent variables at
+every time step (the vertices outside the `N` series) such that (N1) every edge that starts in a
+series points strictly forward in time and ends in a series, so such a latent variable has no
+observed parent, and (N2) every edge that starts at such a latent variable ends in its own time
+step. Every series has its lag-1 self edge on the observed steps (A1). Let the CI answers be
+separation in the full graph `G`, all latent variables included. For every target `Y = V^n_{t+1}`
+(`1 ≤ t < T`, `1 ≤ n ≤ N`) whose parents in the series are all observed, the returned entry `A[Y]`
+is the set of observed parents of `Y`. -/
+theorem itpd_exact_dependent_noise {N T H : Nat} (G : DependentNoiseDAG N T H) (ci : CI)
+    (h : DependentNoiseOracle G ci) (t n : Nat) (ht : 1 ≤ t) (htT : t < T) (hn1 : 1 ≤ n)
+    (hnN : n ≤ N) (hobs : SeriesParentsObserved G t n) :
+    ∀ u, u ∈ itpdPaper ci N T ⟨t + 1, n⟩ ↔ obsPa G u ⟨t + 1, n⟩ :=
+  itpdS_correct_dependent_noise G ci h true descTime ascNode isOrder_descTime isOrder_ascNode
+    (natSeries N) (isSeriesOrder_natSeries N) t n ht htT hn1 hnN hobs
+
+/-- **Links of lag at most `L`, dependent noise terms at each time step**: Algorithm 1 is exact
+at every target after step `L`. -/
+theorem itpd_exact_dependent_noise_lag {N T H : Nat} (G : DependentNoiseDAG N T H) (ci : CI)
+    (h : DependentNoiseOracle G ci) (L : Nat) (hlag : ∀ u v, G.E u v → v.time ≤ u.time + L)
+    (t n : Nat) (htL : L ≤ t) (ht : 1 ≤ t) (htT : t < T) (hn1 : 1 ≤ n) (hnN : n ≤ N) :
+    ∀ u, u ∈ itpdPaper ci N T ⟨t + 1, n⟩ ↔ obsPa G u ⟨t + 1, n⟩ :=
+  itpdS_correct_dependent_noise_lag G ci h true L hlag descTime ascNode isOrder_descTime
+    isOrder_ascNode (natSeries N) (isSeriesOrder_natSeries N) t n htL ht htT hn1 hnN
+
+/-- **Lag-1 links, dependent noise terms at each time step**: Algorithm 1 is exact at every
+target `V^n_{t+1}`, `1 ≤ t < T`, `1 ≤ n ≤ N`. -/
+theorem itpd_exact_dependent_noise_lag1 {N T H : Nat} (G : DependentNoiseDAG N T H) (ci : CI)
+    (h : DependentNoiseOracle G ci) (hlag : ∀ u v, G.E u v → v.time ≤ u.time + 1)
+    (t n : Nat) (ht : 1 ≤ t) (htT : t < T) (hn1 : 1 ≤ n) (hnN : n ≤ N) :
+    ∀ u, u ∈ itpdPaper ci N T ⟨t + 1, n⟩ ↔ obsPa G u ⟨t + 1, n⟩ :=
+  itpdS_correct_dependent_noise_lag1 G ci h true hlag descTime ascNode isOrder_descTime
+    isOrder_ascNode (natSeries N) (isSeriesOrder_natSeries N) t n ht htT hn1 hnN
+
+/-- **The hypotheses can be met with a latent common parent within every time step.** For every
+`N`, `T` and `H` there are a graph of the class with links of lag at most 1, and separation answers
+for it, such that (1) at every observed time step `s` (`1 ≤ s ≤ T`) the vertex `⟨s + H, N + 1⟩` is
+a parent of every series at step `s`, and it is not an observed variable of the `N` series,
+(2) for `2 ≤ N` and `2 ≤ T` this latent variable is a common parent of two different series at the
+observed step 2, and (3) Algorithm 1 returns the set of observed parents of every target
+`V^n_{t+1}`, `1 ≤ t < T`, `1 ≤ n ≤ N`. -/
+theorem itpd_exact_dependent_noise_nonvacuous (N T H : Nat) :
+    ∃ (G : DependentNoiseDAG N T H) (ci : CI), DependentNoiseOracle G ci ∧
+      (∀ u v, G.E u v → v.time ≤ u.time + 1) ∧
+      (∀ s n, 1 ≤ s → s ≤ T → 1 ≤ n → n ≤ N →
+        G.E ⟨s + H, N + 1⟩ (emb H ⟨s, n⟩) ∧ ¬ IsSeries N ⟨s + H, N + 1⟩) ∧
+      (2 ≤ N → 2 ≤ T →
+        G.E ⟨2 + H, N + 1⟩ (emb H ⟨2, 1⟩) ∧ G.E ⟨2 + H, N + 1⟩ (emb H ⟨2, 2⟩)) ∧
+      (∀ t n, 1 ≤ t → t < T → 1 ≤ n → n ≤ N →
+        ∀ u, u ∈ itpdPaper ci N T ⟨t + 1, n⟩ ↔ obsPa G u ⟨t + 1, n⟩) := by
+  rcases exists_dependentNoiseOracle (commonLatent N T H) with ⟨ci, h⟩
+  have hlag : ∀ u v, (commonLatent N T H).E u v → v.time ≤ u.time + 1 := by
+    intro u v hv
+    simp [commonLatent] at hv
+    omega
+  refine ⟨commonLatent N T H, ci, h, hlag, ?_, ?_, ?_⟩
+  · intro s n _ _ hn1 hnN
+    simp [commonLatent, emb, IsSeries]
+    omega
+  · intro hN _
+    simp [commonLatent, emb, IsSeries]
+    omega
+  · intro t n ht htT hn1 hnN
+    exact itpd_exact_dependent_noise_lag1 (commonLatent N T H) ci h hlag t n ht htT hn1 hnN
 
 end ITPD
