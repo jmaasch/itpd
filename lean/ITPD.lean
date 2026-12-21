@@ -5,4 +5,5 @@ import ITPD.Algorithm
 import ITPD.Basic
 import ITPD.Exact
 import ITPD.Latent
+import ITPD.DependentNoise
 import ITPD.Paper
