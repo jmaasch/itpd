@@ -8,4 +8,5 @@ import ITPD.Latent
 import ITPD.DependentNoise
 import ITPD.SeparationContemporaneous
 import ITPD.Contemporaneous
+import ITPD.ContemporaneousSteps
 import ITPD.Paper

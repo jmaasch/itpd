@@ -14,7 +14,7 @@ cycle.
   `not_msep_of_edge`, no set separates two adjacent variables.
 * `not_msep_of_chain`: `Z → C → Y` is not separated by a set that does not contain `C`.
 * `msep_local_markov_acyclic`: a set that contains all parents of `Y` and no descendant of `Y`
-  separates `Y` from every variable that is not a parent and not a descendant of `Y`.
+  separates `Y` from every other variable that is not a parent and not a descendant of `Y`.
 * `msep_contraction_weak_union`: contraction followed by weak union. If `Z ⊥ Y | C` and
   `V ⊥ Y | C ∪ {Z}`, then `Z ⊥ Y | C ∪ {V}`.
 -/

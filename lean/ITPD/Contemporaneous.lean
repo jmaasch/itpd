@@ -41,7 +41,8 @@ Outline of the proof.
 
 Results: `discoverContemporaneous_correct` (abstract CI answers, one target),
 `itpdContemporaneousS_correct` (separation answers in a graph of the class `ContemporaneousDAG`,
-every order), with links of lag at most `L` and with lag-1 links.
+every order), with links of lag at most `L` and with lag-1 links. `ContemporaneousSteps.lean` gives
+a graph for which the output is wrong without Step (4), and wrong without Step (5).
 -/
 
 set_option autoImplicit false
@@ -160,16 +161,17 @@ theorem mem_symmetryCheck {keep : Nat → List Vertex} {t n : Nat} {z : Vertex} 
 
 /-! ## A variable that no allowed set separates from the target is never lost
 
-`Allowed` marks the variables that may be in a conditioning set. The lemmas are used twice: for
-Algorithm 1 with the members of `V_{1:t}`, and for Steps (2)-(3) with no restriction. -/
+`Allowed` marks the variables that may be in a conditioning set, and `Inv` is a property that every
+set `S'` of Phase II has. The lemmas are used for Algorithm 1 with the members of `V_{1:t}`, for
+Steps (2)-(3) with no restriction, and in `ContemporaneousSteps.lean`. -/
 
 section Keeps
 
-variable {ci : CI} {y p : Vertex} {Allowed : Vertex → Prop}
+variable {ci : CI} {y p : Vertex} {Allowed : Vertex → Prop} {Inv : List Vertex → Prop}
 
-/-- Phase I (Lines 6-10, any start set `S`) keeps `p`. -/
+/-- Phase I (Lines 6-10, any start set `S`) keeps `p`. `hA` is the answer of the Line 10 test. -/
 theorem foldIS_keeps (givenS : Bool) (A : Adj) (x : Vertex) (hx : Allowed x)
-    (hA : ∀ u, u ∈ A p → Allowed u)
+    (hA : ci p y (A p) = false)
     (hp : ∀ C : List Vertex, (∀ c, c ∈ C → Allowed c) → ci p y C = false) :
     ∀ (cands S : List Vertex), (∀ z, z ∈ cands → Allowed z) → (∀ s, s ∈ S → Allowed s) →
       p ∈ S ∨ p ∈ cands → p ∈ cands.foldl (stepIS ci givenS A x y) S
@@ -191,40 +193,41 @@ theorem foldIS_keeps (givenS : Bool) (A : Adj) (x : Vertex) (hx : Allowed x)
           have h9 : ci p y S = false := hp S hS
           have h9' : ci p y [x] = false :=
             hp [x] (fun c hc => by rw [List.mem_singleton.mp hc]; exact hx)
-          have h10 : ci p y (A p) = false := hp (A p) hA
           have e : stepIS ci givenS A x y S p = insertAll S [p] := by
-            cases givenS <;> simp [stepIS, stepIGivenX, h8, h9, h9', h10]
+            cases givenS <;> simp [stepIS, stepIGivenX, h8, h9, h9', hA]
           rw [e]
           exact (mem_insertAll S [p] p).mpr (Or.inr (List.mem_singleton.mpr rfl))
         · exact Or.inr h
 
-/-- The loop of Lines 13-15 keeps `p`. -/
-theorem foldII_keeps (hp : ∀ C : List Vertex, (∀ c, c ∈ C → Allowed c) → ci p y C = false) :
-    ∀ (L : List Vertex) (st : List Vertex × List Vertex), (∀ s, s ∈ st.2 → Allowed s) →
+/-- The loop of Lines 13-15 keeps `p`. `hInv`: Line 15 keeps the property `Inv` of `S'`. `hp`: `p`
+is dependent on `Y` given the rest of every set with this property. -/
+theorem foldII_keeps
+    (hInv : ∀ (S : List Vertex) (z : Vertex), Inv S → ci z y (S.filter (fun s => s != z)) = true →
+      Inv (S.filter (fun s => s != z)))
+    (hp : ∀ S : List Vertex, Inv S → ci p y (S.filter (fun s => s != p)) = false) :
+    ∀ (L : List Vertex) (st : List Vertex × List Vertex), Inv st.2 →
       p ∈ st.1 ∨ p ∈ L → p ∈ (L.foldl (stepII ci y) st).1
   | [], _, _, h => h.resolve_right List.not_mem_nil
   | z :: L, st, hS, h => by
     rw [List.foldl_cons]
-    have hS' : ∀ s, s ∈ st.2.filter (fun s => s != z) → Allowed s :=
-      fun s hs => hS s (List.mem_filter.mp hs).1
     by_cases hci : ci z y (st.2.filter (fun s => s != z)) = true
     · have e : stepII ci y st z = (st.1, st.2.filter (fun s => s != z)) := by
         unfold stepII
         rw [if_pos hci]
       rw [e]
-      refine foldII_keeps hp L _ hS' ?_
+      refine foldII_keeps hInv hp L _ (hInv _ _ hS hci) ?_
       rcases h with h | h
       · exact Or.inl h
       · rcases List.mem_cons.mp h with h | h
         · subst h
-          rw [hp _ hS'] at hci
+          rw [hp _ hS] at hci
           exact absurd hci (by simp)
         · exact Or.inr h
     · have e : stepII ci y st z = (st.1 ++ [z], st.2) := by
         unfold stepII
         rw [if_neg hci]
       rw [e]
-      refine foldII_keeps hp L _ hS ?_
+      refine foldII_keeps hInv hp L _ hS ?_
       rcases h with h | h
       · exact Or.inl (List.mem_append.mpr (Or.inl h))
       · rcases List.mem_cons.mp h with h | h
@@ -233,11 +236,13 @@ theorem foldII_keeps (hp : ∀ C : List Vertex, (∀ c, c ∈ C → Allowed c) �
 
 /-- Phase II (Lines 11-15) keeps `p`. -/
 theorem phaseII_keeps (ord2 : List Vertex → List Vertex) (h2 : IsOrder ord2) (x : Vertex)
-    (S : List Vertex) (hS : ∀ s, s ∈ S → Allowed s)
-    (hp : ∀ C : List Vertex, (∀ c, c ∈ C → Allowed c) → ci p y C = false) (hpS : p ∈ S) :
+    (S : List Vertex) (hS : Inv S)
+    (hInv : ∀ (S : List Vertex) (z : Vertex), Inv S → ci z y (S.filter (fun s => s != z)) = true →
+      Inv (S.filter (fun s => s != z)))
+    (hp : ∀ S : List Vertex, Inv S → ci p y (S.filter (fun s => s != p)) = false) (hpS : p ∈ S) :
     p ∈ phaseII ci ord2 true x y S := by
   unfold phaseII
-  apply foldII_keeps hp _ _ hS
+  apply foldII_keeps hInv hp _ _ hS
   by_cases hpx : p = x
   · left
     simp [initPa, hpx]
@@ -311,9 +316,11 @@ theorem itpdS_keeps (ci : CI) (givenS : Bool) (candOrd ord2 : List Vertex → Li
   have hstart : ∀ s, s ∈ [(⟨t, n⟩ : Vertex)] → s ∈ past N t :=
     fun s hs => by rw [List.mem_singleton.mp hs]; exact hx
   unfold discoverS
-  apply phaseII_keeps (Allowed := fun v => v ∈ past N t) ord2 h2 _ _ _ hp
+  apply phaseII_keeps (Inv := fun S => ∀ s, s ∈ S → s ∈ past N t) ord2 h2 _ _ ?_
+    (fun S _ hS _ s hs => hS s (List.mem_filter.mp hs).1)
+    (fun S hS => hp _ (fun s hs => hS s (List.mem_filter.mp hs).1))
   · unfold phaseIS
-    apply foldIS_keeps givenS A' ⟨t, n⟩ hx (fun u hu => (hA'.past_of_mem hpp hu).1) hp _ _
+    apply foldIS_keeps givenS A' ⟨t, n⟩ hx (hp _ (fun u hu => (hA'.past_of_mem hpp hu).1)) hp _ _
       (fun z hz => ((hcand z).mp hz).1) hstart
     by_cases hpx : p = ⟨t, n⟩
     · exact Or.inl (List.mem_singleton.mpr hpx)
@@ -546,9 +553,10 @@ theorem phaseIIContemporaneous_keeps (ci : CI) (givenS : Bool)
   have hp' : ∀ C : List Vertex, (∀ c, c ∈ C → True) → ci p ⟨t + 1, n⟩ C = false :=
     fun C _ => hp C
   unfold phaseIIContemporaneous
-  apply phaseII_keeps (Allowed := fun _ => True) ord2 h2 _ _ (fun _ _ => trivial) hp'
+  apply phaseII_keeps (Inv := fun _ => True) ord2 h2 _ _ trivial (fun _ _ _ _ => trivial)
+    (fun _ _ => hp _)
   unfold phaseIContemporaneous
-  apply foldIS_keeps (Allowed := fun _ => True) givenS A _ trivial (fun _ _ => trivial) hp' _ _
+  apply foldIS_keeps (Allowed := fun _ => True) givenS A _ trivial (hp _) hp' _ _
     (fun _ _ => trivial) (fun _ _ => trivial)
   rw [mem_insertAll, hc.mem_iff, List.mem_singleton, or_assoc]
   exact h
