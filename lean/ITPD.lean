@@ -7,4 +7,5 @@ import ITPD.Exact
 import ITPD.Latent
 import ITPD.DependentNoise
 import ITPD.SeparationContemporaneous
+import ITPD.Contemporaneous
 import ITPD.Paper
