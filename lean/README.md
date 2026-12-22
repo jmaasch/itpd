@@ -1,15 +1,15 @@
 # Lean 4 proof that ITPD returns the parent set
 
-This folder holds a machine-checked proof for Algorithm 1 (ITPD). It proves that Algorithm 1 returns `A[Y] = pa(Y)` for every target `Y` whose parents are all observed, when the CI answers match the separation statements of the graph. It also proves the result when the noise terms within a time step are dependent: Algorithm 1 then returns the observed parents of `Y`. A third result allows contemporaneous edges (edges inside a time step), with no causal order assumed within a time step: a procedure that runs Algorithm 1 and then adds the contemporaneous variables as candidates returns the lagged parents of `Y` and the contemporaneous parents and children of `Y`.
+This folder holds a machine-checked proof for Algorithm 1 (ITPD). It proves that Algorithm 1 returns `A[Y] = pa(Y)` for every target `Y` whose parents are all observed, when the CI answers match the separation statements of the graph. It also proves the result when the noise terms within a time step are dependent: Algorithm 1 then returns the observed parents of `Y`. A third result allows contemporaneous edges (edges inside a time step), with no causal order assumed within a time step: a procedure that runs Algorithm 1 and then adds the contemporaneous variables as candidates returns the lagged parents of `Y` and the contemporaneous parents and children of `Y`, for every target `Y` such that all parents of `Y` and of its contemporaneous descendants are observed.
 
 - Lean 4.33.1, core library only. No Mathlib, no other dependency.
-- 10 modules, 141 theorem declarations (supporting lemmas included). Every proof is complete: no `sorry`. The library declares no axiom.
+- 11 modules, 154 theorem declarations (supporting lemmas included). Every proof is complete: no `sorry`. The library declares no axiom.
 - The graph for Algorithm 1: every edge points strictly forward in time. Every series has its lag-1 self edge on the observed time steps (A1). For any `H ≥ 0`, the latent time steps `0, …, H` come before the first observed one.
 - The CI answers are separation in the full graph, latent time steps included.
 - With links of lag at most `L`, the result holds for every target after time step `L`. With lag-1 links, it holds for every target.
 - No initial condition is assumed. Variables of the first observed time step may have latent parents.
 - Dependent noise terms at each time step: the graph may also have contemporaneous latent variables (latent variables within a time step) at every time step. Such a latent variable has no observed parent (N1), and all its children are in its own time step (N2). The CI answers are separation in the full graph with these latent variables. Algorithm 1 returns the observed parents of every target in the scope above.
-- Contemporaneous variables as candidates: the graph may have contemporaneous edges between the series at every time step, and no contemporaneous latent variable. The CI answers are separation in the full graph. The procedure `itpdContemporaneous` finds the lagged parents and the contemporaneous neighbors (parents and children) of every target in the scope above, so it finds the contemporaneous skeleton of every such time step. It does not find the direction of a contemporaneous edge.
+- Contemporaneous variables as candidates: the graph may have contemporaneous edges between the series at every time step, and no contemporaneous latent variable. The CI answers are separation in the full graph. The procedure `itpdContemporaneous` finds the lagged parents and the contemporaneous neighbors (parents and children) of every target in the scope above, so it finds the contemporaneous skeleton of every such time step. If no edge starts in a latent time step, this holds for every target after the first time step, at any lag. It does not find the direction of a contemporaneous edge.
 
 ## Main theorems
 
@@ -27,9 +27,11 @@ All names are in the namespace `ITPD`, and in `ITPD/Paper.lean` unless a file is
 - `itpdContemporaneous ci N T`: the procedure with contemporaneous variables as candidates. It runs `itpdPaper ci N T` and then Steps (2)-(5) below for every target.
 - `itpd_exact_contemporaneous`: separation answers in a graph with latent time steps and contemporaneous edges (`ContemporaneousDAG`, `ContemporaneousOracle`), and a target with `DescendantParentsObserved`. The output for `Y` is the set of the lagged parents (`laggedParent G`) and the contemporaneous parents and children (`contemporaneousNeighbor G`) of `Y`.
 - `itpd_exact_contemporaneous_lag`, `itpd_exact_contemporaneous_lag1`: the same graphs with links of lag at most `L`, and with links of lag at most 1. The targets are those of `itpd_exact_latent_lag` and `itpd_exact_latent_lag1`.
+- `itpd_exact_contemporaneous_no_latent`: the same graphs with links of any lag, if no edge starts in a latent time step. Every target `V^n_{t+1}` with `1 ≤ t < T` and `1 ≤ n ≤ N`.
 - `itpd_exact_contemporaneous_nonvacuous`: for every `N ≥ 3`, `T ≥ 2` and `H` there are a graph of this class and separation answers for it, such that series 1 and series 2 are parents of series 3 at every observed time step (a collider), and the procedure is exact at every target. In the same graph Algorithm 1 alone is not exact: for the target `V^3_2` it returns `V^1_1`, which is not a parent.
+- `itpdContemporaneous_steps_needed`: Steps (4) and (5) are both needed. For every `N ≥ 3`, `T ≥ 3` and `H` there are a graph of this class and separation answers for it, such that every target `V^3_{t+1}` has two lagged parents and the procedure is exact at every target. In the same graph the output for `V^2_3` contains `V^1_2` without Step (4), and the output for `V^1_2` contains `V^3_2` without Step (5). Neither variable is adjacent to its target.
 - The paper's local result is `itpd_exact` and `itpd_exact_latent`. The paper's global result is `itpd_exact_latent_lag1` and `itpd_exact_latent_lag`.
-- Seven lemmas hold by `rfl` and show which tests one step of Algorithm 1 asks: `itpdPaper_loops`, `itpdPaper_target`, `itpdPaper_lines_5_6`, `itpdPaper_lines_7_10`, `itpdPaper_line_11`, `itpdPaper_lines_12_13`, `itpdPaper_lines_14_15`. Five lemmas do the same for the procedure with contemporaneous variables as candidates: `itpdContemporaneous_step_1`, `itpdContemporaneous_loops`, `itpdContemporaneous_steps_2_3` (these three by `rfl`), `itpdContemporaneous_step_4`, `itpdContemporaneous_step_5`.
+- Seven lemmas hold by `rfl` and show which tests one step of Algorithm 1 asks: `itpdPaper_loops`, `itpdPaper_target`, `itpdPaper_lines_5_6`, `itpdPaper_lines_7_10`, `itpdPaper_line_11`, `itpdPaper_lines_12_13`, `itpdPaper_lines_14_15`. Six lemmas do the same for the procedure with contemporaneous variables as candidates: `itpdContemporaneous_step_1`, `itpdContemporaneous_loops`, `itpdContemporaneous_target`, `itpdContemporaneous_steps_2_3` (these four by `rfl`), `itpdContemporaneous_step_4`, `itpdContemporaneous_step_5`. `itpdContemporaneous_target` shows how the steps are joined: Step (4) runs on `R(Y)`, and Step (5) reads the lists `keep(Z)` of the same time step.
 - The theorems for Algorithm 1 are instances of `itpdS_correct` (`ITPD/Exact.lean`), `itpdS_correct_latent` (`ITPD/Latent.lean`) and `itpdS_correct_dependent_noise` (`ITPD/DependentNoise.lean`). These three hold for every order of the candidates in Phase I (Line 6), every order in Phase II (Line 13) and every order of the series (Line 3). The theorems for the procedure with contemporaneous variables as candidates are instances of `itpdContemporaneousS_correct` (`ITPD/Contemporaneous.lean`), which holds for every such order too.
 
 ## Assumptions
@@ -60,7 +62,7 @@ All names are in `ITPD/DependentNoise.lean`.
 
 ## Contemporaneous variables as candidates
 
-The definitions and the proof are in `ITPD/Contemporaneous.lean`, the separation facts in `ITPD/SeparationContemporaneous.lean`. No causal order of the variables within a time step is assumed or given.
+The definitions and the proof are in `ITPD/Contemporaneous.lean`, the separation facts in `ITPD/SeparationContemporaneous.lean`, and the graph that needs Steps (4) and (5) in `ITPD/ContemporaneousSteps.lean`. No causal order of the variables within a time step is assumed or given.
 
 The procedure for the target `Y = V^n_{t+1}`, with `X = V^n_t`:
 
@@ -74,12 +76,12 @@ Hypotheses:
 
 - `ContemporaneousDAG N T H`: the graph. The field `notBackward`: every edge points to the same time step or to a later one. Links of any lag are allowed, and the edges may change from one time step to the next. The field `acyclic`: no directed cycle. The field `series`: every edge joins two of the `N` series, so there is no contemporaneous latent variable. The field `lag1` is A1. The latent time steps `0, …, H` come before the first observed one and may have contemporaneous edges too.
 - `ContemporaneousOracle G ci`: the CI answers are `MSep.msep` in the full graph.
-- `DescendantParentsObserved G t n`: all parents of the target, and all parents of every contemporaneous descendant of the target, are observed. The descendants are needed because the symmetry check reads `keep(Z)` for the contemporaneous variables `Z` in `keep(Y)`. With links of lag at most `L` this holds for every target after time step `L` (`descendantParentsObserved_of_lag`).
+- `DescendantParentsObserved G t n`: all parents of the target, and all parents of every contemporaneous descendant of the target, are observed. The descendants are needed because the symmetry check reads `keep(Z)` for the contemporaneous variables `Z` in `keep(Y)`. With links of lag at most `L` this holds for every target after time step `L` (`descendantParentsObserved_of_lag`). It also holds for every target, at any lag, when no edge starts in a latent time step.
 
 Facts that the proof uses:
 
 - `not_msep_of_edge`, `not_msep_of_edge_rev`: no set separates two adjacent variables. So no step loses a lagged parent or a contemporaneous neighbor.
-- `msep_local_markov_acyclic`: a set that contains all parents of `Y` and no descendant of `Y` separates `Y` from every variable that is not a parent and not a descendant of `Y`.
+- `msep_local_markov_acyclic`: a set that contains all parents of `Y` and no descendant of `Y` separates `Y` from every other variable that is not a parent and not a descendant of `Y`.
 - `msep_contraction_weak_union`: contraction followed by weak union. It gives `phaseII_dependent`: every member of `R(Y)` other than `X` is dependent on `Y` given the rest of `R(Y)`.
 - `itpdS_correct` does not apply here: with contemporaneous edges `A[Y]` may contain lagged variables that are not parents (`itpdS_mem_of_contemporaneous_chain`). Steps (3) and (4) remove them.
 - `discoverContemporaneous_correct`: the result for one target and abstract CI answers (`ContemporaneousHyp`, `LocalMarkovAt`), for every adjacency list `A` that contains the lagged parents and whose entries are earlier observed variables.
@@ -90,7 +92,7 @@ Not covered:
 - Contemporaneous latent variables together with contemporaneous edges. The class `DependentNoiseDAG` has the first and not the second, the class `ContemporaneousDAG` has the second and not the first.
 - Edges inside the first observed time step. They are allowed in the graph, but no variable of that step is a target, so the procedure does not return them.
 - A subset search with a maximum size of `Q`. The theorems need every nonempty subset.
-- That each step is needed. The non-vacuity theorem shows that Algorithm 1 alone is not exact in this class. It does not show that Step (4) or Step (5) cannot be left out.
+- That Step (3) is needed. `itpdContemporaneous_steps_needed` is about Steps (4) and (5) only.
 
 ## Not formalized
 
@@ -133,8 +135,8 @@ All definitions are in `ITPD/Algorithm.lean`. Its header lists Lines 1-16, and e
 
 ## Axioms
 
-- `#print axioms` on each of the 13 main theorems gives `propext`, `Classical.choice` and `Quot.sound`. These are the three standard axioms of Lean 4.
-- To print them, write a file `Axioms.lean` in this folder with the 15 lines below. Run `lake env lean Axioms.lean` after the build. `Axioms.lean` is not a file of the repository.
+- `#print axioms` on each of the 15 main theorems gives `propext`, `Classical.choice` and `Quot.sound`. These are the three standard axioms of Lean 4.
+- To print them, write a file `Axioms.lean` in this folder with the 17 lines below. Run `lake env lean Axioms.lean` after the build. `Axioms.lean` is not a file of the repository.
 
 ```lean
 import ITPD
@@ -151,13 +153,15 @@ open ITPD
 #print axioms itpd_exact_contemporaneous
 #print axioms itpd_exact_contemporaneous_lag
 #print axioms itpd_exact_contemporaneous_lag1
+#print axioms itpd_exact_contemporaneous_no_latent
 #print axioms itpd_exact_contemporaneous_nonvacuous
+#print axioms itpdContemporaneous_steps_needed
 ```
 
 ## Build
 
 - Install Lean with elan. The file `lean-toolchain` pins Lean 4.33.1.
-- Run the build command in this folder to compile the 10 modules and the root file `ITPD.lean`:
+- Run the build command in this folder to compile the 11 modules and the root file `ITPD.lean`:
 
 ```
 lake build
@@ -176,6 +180,7 @@ lake build
 - `ITPD/DependentNoise.lean`: graphs with contemporaneous latent variables (`DependentNoiseDAG`). Exactness for separation answers with dependent noise terms at each time step.
 - `ITPD/SeparationContemporaneous.lean`: the separation facts for graphs with contemporaneous edges.
 - `ITPD/Contemporaneous.lean`: the procedure with contemporaneous variables as candidates, graphs with contemporaneous edges (`ContemporaneousDAG`), and exactness for separation answers.
+- `ITPD/ContemporaneousSteps.lean`: a graph with contemporaneous edges for which the output is wrong without Step (4), and wrong without Step (5).
 - `ITPD/Paper.lean`: `itpdPaper`, `itpdContemporaneous` and the main theorems. Start here.
-- `ITPD.lean`: the root file. It imports the 10 modules.
+- `ITPD.lean`: the root file. It imports the 11 modules.
 - `lakefile.lean`, `lean-toolchain`, `lake-manifest.json`: build configuration.
