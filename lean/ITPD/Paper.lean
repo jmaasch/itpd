@@ -1,5 +1,5 @@
 import ITPD.DependentNoise
-import ITPD.Contemporaneous
+import ITPD.ContemporaneousSteps
 
 /-!
 # Paper.lean : Algorithm 1 of the paper (`itpdPaper`) and its exactness theorems
@@ -37,7 +37,7 @@ whose children are all in their own time step.
   be met, with a latent variable at every observed time step that is a parent of every series at
   that step.
 
-Four more main theorems allow contemporaneous edges between the series (`Contemporaneous.lean`).
+Six more main theorems allow contemporaneous edges between the series (`Contemporaneous.lean`).
 They are about a procedure that runs Algorithm 1 and then adds the contemporaneous variables as
 candidates (`itpdContemporaneous`):
 
@@ -46,9 +46,13 @@ candidates (`itpdContemporaneous`):
   and of its contemporaneous descendants are observed.
 * `itpd_exact_contemporaneous_lag`, `itpd_exact_contemporaneous_lag1`: with links of lag at most
   `L`, every target after step `L`; with links of lag at most 1, every target.
+* `itpd_exact_contemporaneous_no_latent`: with links of any lag, every target, if no edge starts in
+  a latent time step.
 * `itpd_exact_contemporaneous_nonvacuous`: the hypotheses of `itpd_exact_contemporaneous_lag1` can
   be met, with a contemporaneous collider at every observed time step, in a graph for which
   Algorithm 1 alone returns a lagged variable that is not a parent.
+* `itpdContemporaneous_steps_needed`: a graph with a cross-lagged parent for which the output is
+  wrong without Step (4) (the subset search), and wrong without Step (5) (the symmetry check).
 -/
 
 set_option autoImplicit false
@@ -263,6 +267,14 @@ theorem itpdContemporaneous_loops (ci : CI) (N T : Nat) (A : Adj) :
       run (fun _ t n => discoverContemporaneous ci true descTime ascNode N A t n) T
         (natSeries N) := rfl
 
+/-- Steps (2)-(5) for the target `Y = V^n_{t+1}`: `R(V^m_{t+1})` is the result of Steps (2) and (3),
+Step (4) runs on it and gives `keep(V^m_{t+1})`, and Step (5) compares `keep(Y)` with the lists
+`keep(V^m_{t+1})` of the same time step. -/
+theorem itpdContemporaneous_target (ci : CI) (N : Nat) (A : Adj) (t n : Nat) :
+    discoverContemporaneous ci true descTime ascNode N A t n =
+      symmetryCheck (fun m => subsetSearch ci ⟨t, m⟩ ⟨t + 1, m⟩
+        (phaseIIContemporaneous ci true descTime ascNode N A t m)) t n := rfl
+
 /-- Steps (2) and (3) for the target `Y = V^n_{t+1}`: `S` starts as `{X} ∪ A[Y]`, Lines 7-10 visit
 the contemporaneous variables of `Y`, and Phase II (Lines 11-15) runs on the result. -/
 theorem itpdContemporaneous_steps_2_3 (ci : CI) (N : Nat) (A : Adj) (t n : Nat) :
@@ -323,6 +335,16 @@ theorem itpd_exact_contemporaneous_lag1 {N T H : Nat} (G : ContemporaneousDAG N 
   itpdContemporaneousS_correct_lag1 G ci h true hlag descTime ascNode isOrder_descTime
     isOrder_ascNode (natSeries N) (isSeriesOrder_natSeries N) t n ht htT hn1 hnN
 
+/-- **No latent parent, contemporaneous variables as candidates**: if no edge starts in a latent
+time step, the procedure is exact at every target `V^n_{t+1}`, `1 ≤ t < T`, `1 ≤ n ≤ N`, with links
+of any lag. -/
+theorem itpd_exact_contemporaneous_no_latent {N T H : Nat} (G : ContemporaneousDAG N T H) (ci : CI)
+    (h : ContemporaneousOracle G ci) (hobs : ∀ u v, G.E u v → H + 1 ≤ u.time)
+    (t n : Nat) (ht : 1 ≤ t) (htT : t < T) (hn1 : 1 ≤ n) (hnN : n ≤ N) :
+    ∀ u, u ∈ itpdContemporaneous ci N T ⟨t + 1, n⟩ ↔
+      laggedParent G u ⟨t + 1, n⟩ ∨ contemporaneousNeighbor G u ⟨t + 1, n⟩ :=
+  itpd_exact_contemporaneous G ci h t n ht htT hn1 hnN (fun _ _ w hw => hobs w _ hw)
+
 /-- **The hypotheses can be met with a contemporaneous collider, in a graph where Algorithm 1 alone
 is not exact.** For every `N ≥ 3`, `T ≥ 2` and `H` there are a graph of the class with links of lag
 at most 1, and separation answers for it, such that (1) at every observed time step `s` series 1
@@ -361,5 +383,49 @@ theorem itpd_exact_contemporaneous_nonvacuous (N T H : Nat) (hN : 3 ≤ N) (hT :
     · simp [contemporaneousCollider, emb, IsSeries]
       omega
   · simp [contemporaneousCollider, emb]
+
+/-- **Steps (4) and (5) are both needed.** For every `N ≥ 3`, `T ≥ 3` and `H` there are a graph of
+the class with links of lag at most 1, and separation answers for it, with these properties:
+* Every target `V^3_{t+1}` has the two lagged parents `V^3_t` and `V^2_t`.
+* The procedure returns the lagged parents and the contemporaneous parents and children of every
+  target `V^n_{t+1}`, `1 ≤ t < T`, `1 ≤ n ≤ N`.
+* Without Step (4), the symmetry check runs on the lists `R(V^m_{t+1})`. The output for `V^2_3` then
+  contains `V^1_2`, which is not a parent of `V^2_3`.
+* Without Step (5), the output is `keep(Y)`. The output for `V^1_2` then contains `V^3_2`, which is
+  not a parent or a child of `V^1_2`.
+
+The graph is `contemporaneousChain` (`ContemporaneousSteps.lean`). -/
+theorem itpdContemporaneous_steps_needed (N T H : Nat) (hN : 3 ≤ N) (hT : 3 ≤ T) :
+    ∃ (G : ContemporaneousDAG N T H) (ci : CI), ContemporaneousOracle G ci ∧
+      (∀ u v, G.E u v → v.time ≤ u.time + 1) ∧
+      (∀ t, 1 ≤ t → t < T →
+        laggedParent G ⟨t, 3⟩ ⟨t + 1, 3⟩ ∧ laggedParent G ⟨t, 2⟩ ⟨t + 1, 3⟩) ∧
+      (∀ t n, 1 ≤ t → t < T → 1 ≤ n → n ≤ N →
+        ∀ u, u ∈ itpdContemporaneous ci N T ⟨t + 1, n⟩ ↔
+          laggedParent G u ⟨t + 1, n⟩ ∨ contemporaneousNeighbor G u ⟨t + 1, n⟩) ∧
+      ((⟨2, 1⟩ : Vertex) ∈ symmetryCheck (fun m =>
+          phaseIIContemporaneous ci true descTime ascNode N (itpdPaper ci N T) 2 m) 2 2 ∧
+        ¬ (laggedParent G ⟨2, 1⟩ ⟨3, 2⟩ ∨ contemporaneousNeighbor G ⟨2, 1⟩ ⟨3, 2⟩)) ∧
+      ((⟨2, 3⟩ : Vertex) ∈ subsetSearch ci ⟨1, 1⟩ ⟨2, 1⟩
+          (phaseIIContemporaneous ci true descTime ascNode N (itpdPaper ci N T) 1 1) ∧
+        ¬ (laggedParent G ⟨2, 3⟩ ⟨2, 1⟩ ∨ contemporaneousNeighbor G ⟨2, 3⟩ ⟨2, 1⟩)) := by
+  rcases exists_contemporaneousOracle (contemporaneousChain N T H) with ⟨ci, h⟩
+  have hlag : ∀ u v, (contemporaneousChain N T H).E u v → v.time ≤ u.time + 1 := by
+    intro u v hv
+    simp only [contemporaneousChain] at hv
+    omega
+  refine ⟨contemporaneousChain N T H, ci, h, hlag, ?_, ?_, ⟨?_, ?_⟩, ⟨?_, ?_⟩⟩
+  · intro t _ _
+    exact ⟨⟨Nat.lt_succ_self t, contemporaneousChain_edge hN (by simp)⟩,
+      ⟨Nat.lt_succ_self t, contemporaneousChain_edge hN (by simp)⟩⟩
+  · intro t n ht htT hn1 hnN
+    exact itpd_exact_contemporaneous_lag1 (contemporaneousChain N T H) ci h hlag t n ht htT hn1 hnN
+  · refine mem_symmetryCheck.mpr ⟨?_, Or.inl (by simp)⟩
+    exact mem_phaseIIContemporaneous_chain h true descTime ascNode isOrder_descTime isOrder_ascNode
+      (natSeries N) (isSeriesOrder_natSeries N) hN hT
+  · simp [laggedParent, contemporaneousNeighbor, contemporaneousChain, emb]
+  · exact mem_keepContemporaneous_chain h true descTime ascNode isOrder_descTime isOrder_ascNode
+      (natSeries N) (isSeriesOrder_natSeries N) hN (by omega)
+  · simp [laggedParent, contemporaneousNeighbor, contemporaneousChain, emb]
 
 end ITPD
